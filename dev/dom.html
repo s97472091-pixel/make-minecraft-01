@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNDERGROW — the stone takes back what you dig</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231a2420'/%3E%3Crect x='3' y='5' width='10' height='8' fill='%237fe0bb'/%3E%3Crect x='5' y='7' width='3' height='3' fill='%23ffb655'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #0a1210;
+    --paper: #f2efe4;
+    --moss: #8fe8c2;
+    --ember: #ffb655;
+    --danger: #ff6a5c;
+    --panel: rgba(9, 16, 14, 0.72);
+    --line: rgba(226, 238, 224, 0.16);
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #0a1210;
+    font-family: var(--font); color: var(--paper);
+    -webkit-font-smoothing: antialiased;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(4,10,8,0.55) 100%);
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- in-run HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  #vitals { position: absolute; left: 22px; top: 20px; padding: 12px 16px 13px; min-width: 268px; }
+  #vitals .brand {
+    font-size: 12px; letter-spacing: 0.34em; color: var(--moss); opacity: 0.9; margin-bottom: 8px;
+  }
+  #cores-row { display: flex; align-items: center; gap: 10px; }
+  #cores-row .num { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; }
+  #cores-row .goal { font-size: 17px; opacity: 0.6; }
+  #cores-row .word { font-size: 11px; letter-spacing: 0.2em; opacity: 0.72; margin-top: 5px; }
+  #pips { display: flex; gap: 5px; margin-top: 9px; }
+  #pips i {
+    width: 13px; height: 13px; background: rgba(255, 182, 85, 0.12);
+    border: 1px solid rgba(255, 182, 85, 0.4); transform: rotate(45deg); border-radius: 2px;
+    transition: background 120ms ease, box-shadow 120ms ease;
+  }
+  #pips i.on { background: var(--ember); box-shadow: 0 0 10px rgba(255, 182, 85, 0.7); }
+  #stats { margin-top: 10px; font-size: 12px; letter-spacing: 0.08em; opacity: 0.78; }
+  #stats b { color: var(--paper); font-weight: 600; }
+
+  #twist {
+    position: absolute; right: 22px; top: 20px; padding: 11px 15px 12px; max-width: 292px;
+    font-size: 12px; line-height: 1.5; color: rgba(242, 239, 228, 0.82);
+  }
+  #twist h3 {
+    margin: 0 0 4px; font-size: 12px; letter-spacing: 0.2em; color: var(--moss); font-weight: 700;
+  }
+  #twist b { color: var(--ember); font-weight: 600; }
+
+  #sense {
+    position: absolute; left: 24px; bottom: 22px; padding: 9px 14px; font-size: 13px;
+    letter-spacing: 0.06em;
+  }
+  #sense .label { color: var(--moss); letter-spacing: 0.18em; font-size: 11px; }
+  #sense .value { font-size: 16px; font-weight: 600; margin-left: 8px; }
+
+  #gate-note {
+    position: absolute; left: 50%; transform: translateX(-50%); top: 92px; padding: 10px 20px;
+    border: 1px solid rgba(255, 182, 85, 0.45); background: rgba(40, 22, 8, 0.7);
+    border-radius: 999px; font-size: 14px; letter-spacing: 0.08em; color: var(--ember);
+    text-align: center;
+  }
+
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+    opacity: 0.9;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  }
+  #crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+  #crosshair::after { top: 10px; left: 0; height: 2px; width: 22px; }
+
+  #hotbar {
+    position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+    display: flex; gap: 8px;
+  }
+  .slot {
+    width: 62px; height: 70px; border-radius: 9px; position: relative;
+    background: rgba(9, 16, 14, 0.68); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .slot.active { border-color: rgba(242, 239, 228, 0.85); box-shadow: 0 0 0 1px rgba(0,0,0,0.5), 0 6px 20px rgba(0,0,0,0.4); }
+  .slot img { width: 40px; height: 40px; image-rendering: pixelated; border-radius: 3px; }
+  .slot .count {
+    position: absolute; right: 6px; bottom: 4px; font-size: 13px; font-weight: 700;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+  }
+  .slot .key {
+    position: absolute; left: 7px; top: 4px; font-size: 10px; letter-spacing: 0.08em; opacity: 0.55;
+  }
+  .slot.empty img { opacity: 0.25; filter: grayscale(1); }
+  .slot.empty .count { color: var(--danger); }
+
+  #pin {
+    position: absolute; left: 50%; top: 26%; transform: translateX(-50%);
+    text-align: center; padding: 16px 30px 18px; border-radius: 12px;
+    background: rgba(58, 12, 10, 0.82); border: 1px solid rgba(255, 106, 92, 0.55);
+    animation: pinPulse 0.62s ease-in-out infinite alternate;
+  }
+  @keyframes pinPulse { from { box-shadow: 0 0 0 rgba(255,106,92,0); } to { box-shadow: 0 0 34px rgba(255,106,92,0.45); } }
+  #pin .head { font-size: 26px; font-weight: 800; letter-spacing: 0.16em; color: var(--danger); }
+  #pin .sub { font-size: 13px; letter-spacing: 0.12em; margin-top: 7px; opacity: 0.92; }
+  #pin .sub b { color: #fff; }
+  #pin .bar { height: 6px; margin-top: 12px; background: rgba(255,255,255,0.14); border-radius: 3px; overflow: hidden; }
+  #pin .bar i { display: block; height: 100%; background: var(--danger); }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%);
+    padding: 9px 18px; font-size: 15px; letter-spacing: 0.05em; border-radius: 999px;
+    background: rgba(9, 16, 14, 0.78); border: 1px solid var(--line);
+    opacity: 0; transition: opacity 180ms ease;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ---------- screens ---------- */
+  #screen { position: fixed; inset: 0; display: flex; }
+  #screen.hidden { display: none; }
+
+  #screen.title {
+    background:
+      linear-gradient(100deg, rgba(6, 12, 10, 0.94) 0%, rgba(6, 12, 10, 0.86) 34%, rgba(6, 12, 10, 0.28) 62%, rgba(6, 12, 10, 0.05) 100%);
+    align-items: center;
+  }
+  .title-inner { padding: 0 0 0 7vw; max-width: 720px; }
+  .kicker {
+    font-size: 12px; letter-spacing: 0.42em; color: var(--moss); text-transform: uppercase; margin-bottom: 14px;
+  }
+  h1.wordmark {
+    margin: 0; font-size: 104px; line-height: 0.92; letter-spacing: -0.02em; font-weight: 800;
+    color: #f4f1e6;
+  }
+  h1.wordmark span {
+    background: linear-gradient(180deg, #ffd493 0%, #ff9d45 70%, #d9682c 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tagline { margin: 18px 0 0; font-size: 21px; line-height: 1.45; color: rgba(242, 239, 228, 0.9); max-width: 540px; }
+  .tagline b { color: var(--ember); font-weight: 600; }
+  .rules { margin: 26px 0 0; display: grid; gap: 10px; max-width: 560px; }
+  .rules div { font-size: 15px; line-height: 1.45; color: rgba(242, 239, 228, 0.8); }
+  .rules b {
+    display: inline-block; min-width: 74px; color: var(--moss); letter-spacing: 0.18em; font-size: 12px;
+  }
+  .cta {
+    display: inline-block; margin-top: 30px; padding: 14px 28px; border-radius: 8px;
+    background: linear-gradient(180deg, #ffcf8a, #e58a3c); color: #23160b;
+    font-size: 15px; font-weight: 800; letter-spacing: 0.2em;
+    box-shadow: 0 12px 34px rgba(229, 138, 60, 0.32);
+  }
+  .keys { margin-top: 22px; font-size: 12px; letter-spacing: 0.06em; color: rgba(242, 239, 228, 0.55); max-width: 560px; line-height: 1.7; }
+  .best { margin-top: 14px; font-size: 12px; letter-spacing: 0.24em; color: rgba(242, 239, 228, 0.45); }
+
+  #screen.over {
+    align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(10, 18, 16, 0.72) 0%, rgba(4, 8, 7, 0.94) 75%);
+  }
+  .over-inner {
+    width: min(660px, 84vw); padding: 34px 40px 32px; text-align: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
+  }
+  .over-inner.lost { border-color: rgba(255, 106, 92, 0.35); }
+  .over-inner.won { border-color: rgba(255, 182, 85, 0.45); }
+  #screen .verdict { font-size: 13px; letter-spacing: 0.36em; text-transform: uppercase; color: var(--danger); }
+  #screen .verdict.good { color: var(--ember); }
+  #screen .headline { margin: 12px 0 6px; font-size: 56px; line-height: 1.02; font-weight: 800; letter-spacing: -0.01em; }
+  #screen .blurb { font-size: 16px; line-height: 1.5; color: rgba(242, 239, 228, 0.78); }
+  .score-table {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0 4px;
+  }
+  .score-table div { padding: 11px 8px; background: rgba(255, 255, 255, 0.045); border-radius: 8px; }
+  .score-table span { display: block; font-size: 10px; letter-spacing: 0.2em; opacity: 0.55; margin-bottom: 6px; }
+  .score-table b { font-size: 24px; font-weight: 700; }
+  .again { margin-top: 22px; font-size: 13px; letter-spacing: 0.2em; color: var(--moss); }
+  #screen.paused { align-items: center; justify-content: center; background: rgba(6, 12, 10, 0.58); }
+  #screen .paused-inner { text-align: center; }
+  #screen .paused-inner h2 { font-size: 44px; letter-spacing: 0.2em; margin: 0 0 10px; }
+  #screen .paused-inner p { font-size: 14px; letter-spacing: 0.12em; opacity: 0.7; }
+  #loading {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: #0a1210; font-size: 13px; letter-spacing: 0.3em; color: rgba(242, 239, 228, 0.6);
+    transition: opacity 300ms ease;
+  }
+  #loading.done { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="UNDERGROW: a first-person voxel sandbox where mined blocks grow back and only what you build stays" data-engine="three.js r150" width="1264" height="625"></canvas>
+<div id="vignette"></div>
+
+<div id="hud" class="hidden">
+  <div id="vitals" class="panel">
+    <div class="brand">UNDERGROW</div>
+    <div id="cores-row">
+      <span class="num" id="core-count">0</span><span class="goal">/ 7</span>
+      <span class="word">EMBER CORES</span>
+    </div>
+    <div id="pips"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="stats">SCORE <b id="score">0</b> · DEPTH <b id="depth">0</b> m · <b id="time">00:00</b></div>
+  </div>
+
+  <div id="twist" class="panel">
+    <h3>THE STONE HEALS</h3>
+    Mined blocks grow back in seconds. <b>Blocks you place pin them shut</b> — shore the tunnel you want to come back through.
+  </div>
+
+  <div id="gate-note" class="hidden">ALL CORES FOUND · RETURN TO THE HOLLOW GATE</div>
+
+  <div id="crosshair"></div>
+
+  <div id="sense" class="panel"><span class="label">NEAREST EMBER</span><span class="value" id="sense-value">—</span></div>
+  <div id="hotbar"><div class="slot"><span class="key">1</span><img alt="soil" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABsUlEQVR4AexWO07DQBAdLdQojVs6JMQBaOg4AgU34A6I41JQxCI2DgqfIo5W0UjP0o49iXdtT+JITzvZHc/6zXte27093dchvDze1iGEcoeee31+qBmOjP/sE8jLihgoRra4ohAwZ6x4VVTEsK/AWF2Mta9Dm8Qqypb0Y5YtKIRYe80WitXJY+skUQBtmeclhSDdMNpNysH5JARwg9TxTCB2h9FumtqzApoupcxRKeBfSIyUN+Nr8z5+9P+7oCLQVWTM9fMgcHdzTQzstpeZgfN9YnwJauqchwKaToyVo1Jg/3LZf9PgjUpys638iPlS7PMYUo40ryIgXTyF+dMlcOhnLarBJ5YfcV6KJStK+Th/ugogyynHDQX62AZJSqcW5kgxn0ZtI17bIIALVmL7BCTb9LFBH/XwRJJirG9fAWRjMW4okMI20mmiaZZkb7y2QQAXrMT2CaSwDaqnOUkwH2PNvdlXABlbjJ3mSZ8yMffxuSbG8mtDFrD6/iWG/WegKNbEiGaVAQvZV2DAZiXZypWbP+rC9uKSGF25bevvy5IYbXlda9XPPzFmCyXxxQFFdwAAAP//5R/VFwAAAAZJREFUAwAaTzph7RyZ3wAAAABJRU5ErkJggg=="><span class="count">0</span></div><div class="slot"><span class="key">2</span><img alt="stone" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABpElEQVR4AexXy2rDMBBc/AV1bPAvFnrrudBrf9CnEuiDQN1aafG9OAmJwiTRBitZKZLswMBmLe9qdgZFyZ6eX/rYcP/w2GtkFPln3ASqqiITfIo6bgV8TprrdZUCTdOQCVwzF/mrCLjYkG3NtAi0bUsm2E7F5/q0FPA5OaleBwqUZUkmSDVDe0rVPCAgVdRnnYmAzbTRnjbvnVs7KXBuOj6eiSmAJwxesV2QKIqCNMQIuNjokJrjILC1x+k9CSeEJwxesXGNVKyUIo1xKCA1ORd1WAXQNtgYrYJ5LnZ9IrEEuA2Flk+XAFoFY1sFhpxIaFeMh/RKV4Eh7ENYwyqApwfGLjaNFsUY7YQx7oElgItCjtMlUNc1meBTDbQTxriHdBVAliHHrAIoGcYcGdcnFdeXJcC9EFo+fgIoPca2k+buPNwPkG19bn22WHySCd/NF0lAqZ/1378tJOptamDN+C20VEsygZMM87NiRhqYJ/iS3+WU7wBpsTB+BcRGcaNC2e+foksxn7+SxvvHG2lcWu/4vb7/Jw181nUdaUwWupFz9m1XAAAA///2clbEAAAABklEQVQDAB6nR8NnxkrvAAAAAElFTkSuQmCC"><span class="count">0</span></div><div class="slot"><span class="key">3</span><img alt="bark" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABAklEQVR4AeySMQoCURBDl72IF7DxAFZ2HsHKe3hjGwUVxWYlxeu2GcKsLGQhhIT589nkj/vtZgKnw24Cl/NxAnhiZsXSgFkxnlgaSAM8MZ5YGkgD3QfwxOOw8i8/8O8C00AaMBPIEzIDtI+nATtCc0EaMAO0j6cBO0JzQRowA7SPpwE7QnNBGjADtI8XGrDvalmQH2iJtbA0DRTCahlNAy2xFpamgUJYLaNpoCXWwtI0UAirZTQNtMRaWJoGCmG1jKaBllgLS8fX5zuA+/M9gOvtMQA8MbNiacCsGE8sDaQBnhhPLA2kge4DeOI8odm2FzTTwIJhz16VBmZjWdBcfQM/AAAA//8Y8LKAAAAABklEQVQDABwr4g9kQqa3AAAAAElFTkSuQmCC"><span class="count">0</span></div><div class="slot"><span class="key">4</span><img alt="bloom" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAByklEQVR4AexVMU7EMBC08gl+Ae/gBXSIgg5ESUdFATWiQhS0NBQ8BQkEBS0dgpIuaHQaaXLKnuzEdpyckYb1bebWnp09p9k7OWyJ9/a3JZgrPTZu5n/LEnBweuaIFMYcXRw7Ilb9ZTkQqys562R14OHy3hE+Ih9vbxxh8bMKsA4xJl8FDO0ebyNEqwZvRESLUx2wOpMrH+wAb4X1GHpg3kaIGCMitE6wgNANUvOXK0BHJHUXMUaE7qVn4IghKme5DqjKktemA3h5EJYAPke0OGPyqEtwxBC1pilASSWv5y8Av2pic6dXT2kp4ioz7f/5OzBt/8bv3uBXTeiLw6c0Rw/Rh29xQvfVOnWEtBtTrDsO4GYhfA6zv7PrCB++Dyd0nDoCfDYojbPdAjhuiD7O4LYifPg+nO12wKdDqTnRHOBoIFqH5gsTUTkYwT4ox1pHE2BtkDpfBbDDGAuCufWoLymMGqE85WjeWlcHrM7kypsO0F5E6zChdutNw3FD1PrK0byudd/m7/vH9eHr7dMRfc+R+3h5dQQ+5wL3RDQdUMUlr00Bz3dPjrAEnF9dO6LDSfyBeyKaAhKfIVr5KiBaKwcWqg4MbFy0r/0DAAD//2wlq+oAAAAGSURBVAMAEhS1gCNXJgsAAAAASUVORK5CYII="><span class="count">0</span></div><div class="slot"><span class="key">5</span><img alt="bone stone" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA/klEQVR4AexYQQrCQAwM+wgR1IPiwf/ffYAnoaC4IvWgQuknFK+FhaRJNw1MYS4lO5vMTCE05eb4jYxEwR8M4G0gHHB3oH3cKDIQIfcI7fYHigxEyD1C3g1o70eEtApqz7McWCxXJIG2Kcl51gASwtq18Qfg7EFSVTmcVjXxHZCqO7f6xNmD+u5DfccHh9OqBhHyjhQcgANKBRAhpYDq4/EdsNpJvHjiO6AOoTMBaxey2lum4EGEnBNEVR2Q/BgY1paEqjpAqQnNewygUc/ibMr3lmrhcs00FqUe40fo/XqSOQqczflEY1HqMb4DFh+SJ0dab7YUGYiQZ3z+d/8AAAD//7MVlEwAAAAGSURBVAMAtwFfDu2eG+YAAAAASUVORK5CYII="><span class="count">0</span></div></div>
+  <div id="toast"></div>
+
+  <div id="pin" class="hidden">
+    <div class="head">SEALED IN</div>
+    <div class="sub">Left click to <b>dig free</b> — <span id="pin-time">5.5</span>s</div>
+    <div class="bar"><i id="pin-bar"></i></div>
+  </div>
+</div>
+
+<div id="screen" class="title"><div class="title-inner">
+      <div class="kicker">A voxel sandbox with a memory</div>
+      <h1 class="wordmark">UNDER<span>GROW</span></h1>
+      <p class="tagline">Every block you dig <b>grows back</b>. Only what you build stays.
+        Take seven ember cores out of the deep — and climb out before the stone closes behind you.</p>
+      <div class="rules">
+        <div><b>DIG</b> Ember cores sleep in the deep slate; each glows through the rock.</div>
+        <div><b>SHORE</b> Tunnels heal in seconds. Every block you place pins a 5×5×5 pocket shut.</div>
+        <div><b>ESCAPE</b> Carry all seven to the Hollow Gate before the healing seals you in.</div>
+      </div>
+      <div class="cta">CLICK TO DESCEND</div>
+      <div class="keys">WASD move · SPACE jump · SHIFT sprint · LEFT CLICK mine · RIGHT CLICK build ·
+        1–5 pick a block · ESC pause</div>
+      <div class="best">BEST SCORE —</div>
+    </div></div>
+<div id="loading" class="done">PAINTING THE WORLD…</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+
+
+</body></html>

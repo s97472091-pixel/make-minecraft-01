@@ -1,0 +1,11 @@
+{
+  "name": "undergrow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "UNDERGROW: a first-person voxel sandbox where the stone heals every wound you cut.",
+  "scripts": {
+    "serve": "node serve.ts",
+    "hand-in": "mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts"
+  }
+}
