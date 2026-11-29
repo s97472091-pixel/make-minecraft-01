@@ -289,14 +289,15 @@ export function createWorld(seed) {
 
   /**
    * Advance the stone's healing by dt. `box` is the player's body, so a block healing into it can
-   * be reported. Returns how many blocks healed and whether one closed over the player.
+   * be reported, and `speed` scales every wound's timer (stone pressure rushes the healing).
+   * Returns how many blocks healed and whether one closed over the player.
    */
-  function update(dt, box) {
+  function update(dt, box, speed = 1) {
     if (healing.size === 0) return { regrown: 0, sealed: false };
     let regrown = 0;
     let sealed = false;
     for (const [at, wound] of healing) {
-      wound.t -= dt;
+      wound.t -= dt * speed;
       if (wound.t > 0) continue;
       healing.delete(at);
       if (cells[at] !== AIR) continue;

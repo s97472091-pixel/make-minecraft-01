@@ -199,6 +199,9 @@ export function stageShot(name, game) {
       player.look.pitch = pose.pitch;
       run.message = 'The stone is healing — shore it or lose the way back';
       run.messageTimer = 3;
+      // The HUD's pressure bar has to be visibly mid-warning in this shot.
+      run.pressure = 0.72;
+      run.pressurePeak = 0.72;
     }
     run.target = player.target();
     game.updateReadings();
@@ -214,6 +217,8 @@ export function stageShot(name, game) {
     run.time = 188;
     run.inventory = { [SOIL]: 12, [STONE]: 34, [BARK]: 9, [BLOOM]: 5, [BONE]: 3 };
     run.slot = 1;
+    run.pressure = 0.55;
+    run.pressurePeak = 0.55;
     player.body.x = tower.bx + tower.ux * 4 + 0.5;
     player.body.y = tower.floor + 1.02;
     player.body.z = tower.bz + tower.uz * 4 + 0.5;

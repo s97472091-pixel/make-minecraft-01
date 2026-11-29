@@ -121,6 +121,29 @@
   #pin .bar { height: 6px; margin-top: 12px; background: rgba(255,255,255,0.14); border-radius: 3px; overflow: hidden; }
   #pin .bar i { display: block; height: 100%; background: var(--danger); }
 
+  #pressure {
+    position: absolute; left: 22px; top: 172px; padding: 10px 16px 13px; min-width: 268px;
+  }
+  #pressure .row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  }
+  #pressure .label { font-size: 11px; letter-spacing: 0.2em; color: var(--moss); opacity: 0.9; }
+  #pressure-value {
+    font-size: 15px; font-weight: 700; letter-spacing: 0.12em; color: rgba(242, 239, 228, 0.75);
+  }
+  #pressure .bar {
+    height: 9px; margin-top: 8px; background: rgba(255, 255, 255, 0.14);
+    border-radius: 5px; overflow: hidden;
+  }
+  #pressure .bar i {
+    display: block; height: 100%; width: 0%; background: var(--moss);
+    transition: width 120ms linear, background 160ms linear;
+  }
+  #pressure.warn .bar i { background: var(--ember); }
+  #pressure.warn #pressure-value { color: var(--ember); }
+  #pressure.critical .bar i { background: var(--danger); }
+  #pressure.critical #pressure-value { color: var(--danger); }
+
   #toast {
     position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%);
     padding: 9px 18px; font-size: 15px; letter-spacing: 0.05em; border-radius: 999px;
@@ -213,6 +236,13 @@
     </div>
     <div id="pips"></div>
     <div id="stats">SCORE <b id="score">0</b> · DEPTH <b id="depth">0</b> m · <b id="time">00:00</b></div>
+  </div>
+
+  <div id="pressure" class="panel">
+    <div class="row">
+      <span class="label">STONE PRESSURE</span><span id="pressure-value">QUIET</span>
+    </div>
+    <div class="bar"><i id="pressure-bar"></i></div>
   </div>
 
   <div id="twist" class="panel">

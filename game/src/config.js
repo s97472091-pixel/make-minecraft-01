@@ -32,6 +32,18 @@ export const PLAYER = {
 export const HEAL = { base: 13, perDepth: 0.26, min: 4.5, jitter: 1.6 };
 /** How long you have to dig free once a healed block closes over you. */
 export const BURIAL_SECONDS = 5.5;
+/**
+ * Stone pressure, the run's second clock. It is 0..1 and rises as blocks actually heal around you:
+ *   gain     pressure added per block that heals (about 125 blocks of tunnel fill the bar;
+ *            measured: a steady 3-4 blocks/s tunnel reaches the warn mark in 25-37 s and is full
+ *            in 40-53 s, the depths push it faster and the grace below keeps a working tunnel's bar
+ *            from bleeding away between heals)
+ *   decay    pressure bled off per second while nothing is healing
+ *   rush     healing speed bonus at full pressure: the stone heals 1 + rush x pressure times faster
+ *   warn     pressure at which the HUD turns amber and the stone starts closing fast
+ *   critical pressure at which the HUD turns red
+ */
+export const PRESSURE = { gain: 0.008, decay: 0.05, rush: 0.5, warn: 0.6, critical: 0.85 };
 /** Placed blocks pin the stone this many blocks around them (a 5x5x5 cube) shut. */
 export const PIN_RADIUS = 2;
 /** How many seconds before healing a green bud starts to show in the wound. */

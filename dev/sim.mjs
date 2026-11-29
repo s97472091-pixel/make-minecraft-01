@@ -8,7 +8,7 @@ globalThis.window = {
 };
 
 const { createGame, MODE_PLAY, MODE_LOST, MODE_WON } = await import('../game/src/game.js');
-const { STEP, PLAYER } = await import('../game/src/config.js');
+const { STEP, PLAYER, PRESSURE } = await import('../game/src/config.js');
 
 const started = Date.now();
 const game = createGame(7);
@@ -121,6 +121,71 @@ check('clean world after restart', game.world.healing.size === 0 && game.world.p
 game.player.body.x = 1;
 for (let i = 0; i < 60; i += 1) game.step(STEP, { forward: 0, strafe: -1, jump: false, sprint: true, mine: false, build: false, slot: -1 });
 check('bounded by the world edge', game.player.body.x >= 0.6, `x ${game.player.body.x.toFixed(2)}`);
+
+// The stone pressure clock: it climbs only as blocks really heal, bleeds off in silence, stays in
+// 0..1, and at full pressure the stone heals 1 + rush times faster.
+game.startRun();
+check('pressure starts at zero', game.run.pressure === 0 && game.run.pressurePeak === 0, `${game.run.pressure}`);
+
+const px = Math.floor(game.player.body.x);
+const pz = Math.floor(game.player.body.z);
+const gy = game.world.groundAt(px, pz);
+const cut = [];
+for (let dz = 4; dz <= 6; dz += 1) {
+  for (let dx = -1; dx <= 1; dx += 1) {
+    for (let y = gy - 3; y >= gy - 6; y -= 1) {
+      if (game.world.isSolid(px + dx, y, pz + dz)) cut.push([px + dx, y, pz + dz]);
+    }
+  }
+}
+for (const [x, y, z] of cut) game.breakBlock(x, y, z);
+check('wounds dug for pressure', game.world.healing.size >= 8, `wounds ${game.world.healing.size}`);
+
+let pressurePeak = 0;
+for (let t = 0; t < 30 && game.world.healing.size > 0; t += 0.5) {
+  hold(0.5);
+  pressurePeak = Math.max(pressurePeak, game.run.pressure);
+}
+check(
+  'pressure rises as the stone heals',
+  game.run.healed > 0 && pressurePeak > 0.05,
+  `healed ${game.run.healed}, peak ${pressurePeak.toFixed(3)}`,
+);
+
+const beforeQuiet = game.run.pressure;
+hold(4);
+check(
+  'pressure bleeds off while the stone is quiet',
+  beforeQuiet > 0 && game.run.pressure < beforeQuiet - 0.05,
+  `${beforeQuiet.toFixed(3)} -> ${game.run.pressure.toFixed(3)}`,
+);
+
+let bounded = true;
+let lowest = 1;
+for (let i = 0; i < 2400 && game.run.pressure > 0; i += 1) {
+  game.step(STEP, { forward: 0, strafe: 0, jump: false, sprint: false, mine: false, build: false, slot: -1 });
+  if (game.run.pressure < 0 || game.run.pressure > 1) bounded = false;
+  lowest = Math.min(lowest, game.run.pressure);
+}
+check('pressure settles at 0 and never leaves 0..1', bounded && lowest === 0 && game.run.pressure === 0, `low ${lowest.toFixed(3)}, now ${game.run.pressure.toFixed(3)}`);
+
+// The multiplier: one wound, same timer, half the seconds at full pressure.
+let woundCell = null;
+for (let y = gy - 2; y > 2 && !woundCell; y -= 1) {
+  for (let dx = 8; dx <= 12 && !woundCell; dx += 1) {
+    if (game.world.isSolid(px + dx, y, pz)) woundCell = [px + dx, y, pz];
+  }
+}
+check('found a cell to wound', !!woundCell);
+const w = game.world;
+game.breakBlock(woundCell[0], woundCell[1], woundCell[2]);
+const woundAt = (woundCell[1] * w.depth + woundCell[2]) * w.width + woundCell[0];
+w.healing.get(woundAt).t = 0.6;
+w.update(0.4, null, 1);
+check('a quiet stone heals at speed 1', w.healing.has(woundAt), `t ${w.healing.get(woundAt)?.t?.toFixed(2)}`);
+w.healing.get(woundAt).t = 0.6;
+w.update(0.4, null, 1 + PRESSURE.rush * 1);
+check('full pressure rushes the healing', !w.healing.has(woundAt), `multiplier ${(1 + PRESSURE.rush).toFixed(2)}x`);
 
 console.log(failures === 0 ? '\nALL PASSED' : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

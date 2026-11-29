@@ -2,7 +2,7 @@
 // and the title, pause, win and burial screens. Everything here is plain DOM over the canvas, so the
 // text stays crisp in a screenshot at any size.
 
-import { BEST_KEY, BLOCKS, CORE_GOAL, HOTBAR } from './config.js';
+import { BEST_KEY, BLOCKS, CORE_GOAL, HOTBAR, PRESSURE } from './config.js';
 import { createBlockIcon } from './textures.js';
 
 const byId = (id) => document.getElementById(id);
@@ -34,6 +34,9 @@ export function createHud(atlasCanvas) {
     pin: byId('pin'),
     pinTime: byId('pin-time'),
     pinBar: byId('pin-bar'),
+    pressure: byId('pressure'),
+    pressureBar: byId('pressure-bar'),
+    pressureValue: byId('pressure-value'),
     gateNote: byId('gate-note'),
     toast: byId('toast'),
   };
@@ -58,6 +61,9 @@ export function createHud(atlasCanvas) {
   let lastPip = -1;
   let lastMessage = '';
   let lastSlot = -1;
+  let lastPressure = -1;
+  let lastPressureWord = '';
+  let lastPressureLevel = '';
 
   function titleScreen(best) {
     return `<div class="title-inner">
@@ -167,6 +173,25 @@ export function createHud(atlasCanvas) {
     if (pinned) {
       el.pinTime.textContent = Math.max(0, run.pin).toFixed(1);
       el.pinBar.style.width = `${Math.max(0, Math.min(1, run.pin / run.pinLimit)) * 100}%`;
+    }
+
+    // Stone pressure: a thin bar plus one word, written only when either actually changes.
+    const pressure = Math.max(0, Math.min(1, run.pressure ?? 0));
+    const percent = Math.round(pressure * 100);
+    if (percent !== lastPressure) {
+      el.pressureBar.style.width = `${percent}%`;
+      lastPressure = percent;
+    }
+    const level = pressure >= PRESSURE.critical ? 'critical' : pressure >= PRESSURE.warn ? 'warn' : 'calm';
+    const word = level === 'critical' ? 'CLOSING' : level === 'warn' ? 'SHORING' : pressure > 0.02 ? 'SETTLING' : 'QUIET';
+    if (word !== lastPressureWord) {
+      el.pressureValue.textContent = word;
+      lastPressureWord = word;
+    }
+    if (level !== lastPressureLevel) {
+      el.pressure.classList.toggle('warn', level === 'warn');
+      el.pressure.classList.toggle('critical', level === 'critical');
+      lastPressureLevel = level;
     }
 
     const message = run.message && run.messageTimer > 0 ? run.message : '';

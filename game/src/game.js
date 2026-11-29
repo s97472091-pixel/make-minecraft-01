@@ -11,6 +11,7 @@ import {
   CORE_GOAL,
   EMBER,
   HOTBAR,
+  PRESSURE,
   SCORE,
   START_KIT,
 } from './config.js';
@@ -24,6 +25,8 @@ export const MODE_WON = 'won';
 export const MODE_LOST = 'lost';
 
 const MINE_COOLDOWN = 0.12;
+/** Pressure holds this many seconds after the last block heals before it starts to bleed away. */
+const PRESSURE_GRACE = 1;
 
 export function createGame(seed) {
   const world = createWorld(seed);
@@ -44,6 +47,9 @@ export function createGame(seed) {
     pin: 0,
     pinLimit: BURIAL_SECONDS,
     pinned: false,
+    pressure: 0,
+    pressurePeak: 0,
+    pressureQuiet: 0,
     message: '',
     messageTimer: 0,
     gateOpen: false,
@@ -100,6 +106,9 @@ export function createGame(seed) {
       slot: 1,
       pin: 0,
       pinned: false,
+      pressure: 0,
+      pressurePeak: 0,
+      pressureQuiet: 0,
       message: '',
       messageTimer: 0,
       gateOpen: false,
@@ -275,10 +284,21 @@ export function createGame(seed) {
       if (placeFromTarget()) run.mineCooldown = MINE_COOLDOWN;
     }
 
-    const healing = world.update(dt, player.boxAt());
+    const healing = world.update(dt, player.boxAt(), 1 + PRESSURE.rush * run.pressure);
     if (healing.regrown > 0) {
       run.healed += healing.regrown;
+      // Each block that truly closes presses the stone: the deeper the run, the faster it builds.
+      const deep = 1 + Math.min(1, run.bestDepth / 30) * 0.4;
+      run.pressure = Math.min(1, run.pressure + healing.regrown * PRESSURE.gain * deep);
+      if (run.pressure > run.pressurePeak) run.pressurePeak = run.pressure;
+      run.pressureQuiet = 0;
       sound.regrow();
+    } else {
+      // A moment's grace, then the pressure bleeds away while the stone stays quiet.
+      run.pressureQuiet += dt;
+      if (run.pressureQuiet > PRESSURE_GRACE) {
+        run.pressure = Math.max(0, run.pressure - PRESSURE.decay * dt);
+      }
     }
     if (healing.sealed) {
       run.pinned = true;
